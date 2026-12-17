@@ -3,7 +3,9 @@
 //! [`StateStore`] is). The decision needs only the six fields of [`VerifyParams`].
 
 use crate::config::GatewayConfig;
-use crate::proof::{decode_access_proof, is_tx_digest, personal_message, MessageContext};
+use crate::proof::{
+    decode_access_proof, is_tx_digest, personal_message, AccessProof, MessageContext,
+};
 use crate::sig::{consumed_event_type, normalize_address, verify_personal_message_signature};
 use crate::state::StateStore;
 
@@ -144,8 +146,39 @@ pub async fn verify_access_request<S: NonceTake, C: ChainQuery>(
     token: &str,
     chain: &C,
 ) -> Result<Verified, Denied> {
-    let proof = decode_access_proof(token).map_err(|_| Denied::BadProof)?;
+    verify_access_request_claimed(cfg, store, token, chain)
+        .await
+        .0
+}
 
+/// [`verify_access_request`], and with it the address the proof CLAIMED (normalised) once the proof decoded, whether or not it was then accepted.
+///
+/// The claim is for the operator's denial log only (a keyed hash of it, [`crate::logtag`]); it has not been proven when the signature fails, so it is a correlator
+/// and never an identity, and it is `None` for a token that does not decode. It is never sent to the client.
+pub async fn verify_access_request_claimed<S: NonceTake, C: ChainQuery>(
+    cfg: &VerifyParams,
+    store: &S,
+    token: &str,
+    chain: &C,
+) -> (Result<Verified, Denied>, Option<String>) {
+    let Ok(proof) = decode_access_proof(token) else {
+        return (Err(Denied::BadProof), None);
+    };
+    // Normalised once, so one wallet is one claim whatever form it was written in.
+    let claimed = normalize_address(&proof.address);
+    (
+        verify_decoded(cfg, store, proof, chain).await,
+        Some(claimed),
+    )
+}
+
+/// The decision for a proof that decoded.
+async fn verify_decoded<S: NonceTake, C: ChainQuery>(
+    cfg: &VerifyParams,
+    store: &S,
+    proof: AccessProof,
+    chain: &C,
+) -> Result<Verified, Denied> {
     // Single-use gateways need the consume digest before anything else (it is part of the signed
     // message); ownership gateways build the message without one, so a signature made for the other
     // mode, another gateway, gate or network simply fails to verify.

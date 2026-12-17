@@ -4,7 +4,8 @@
 //! test now lives in `access-gate-gateway-core`.)
 use access_gate_gateway_core::config::GatewayConfig;
 use access_gate_gateway_core::decision::{
-    verify_access_request as decide, ChainQuery, Denied, NonceTake, Verified, VerifyParams,
+    verify_access_request as decide, verify_access_request_claimed, ChainQuery, Denied, NonceTake,
+    Verified, VerifyParams,
 };
 use access_gate_gateway_core::proof::{
     decode_access_proof, personal_message, AccessProof, MessageContext, ACCESS_MESSAGE_VERSION,
@@ -602,5 +603,43 @@ fn single_use_refuses_a_swapped_consume_digest() {
         let token = BASE64_STANDARD.encode(serde_json::to_vec(&obj).unwrap());
         let res = verify_access_request(&cfg(true), &store, &token, &chain_ok()).await;
         assert_eq!(res.unwrap_err(), Denied::BadSignature);
+    });
+}
+
+/// The claimed address rides up on every denial of a proof that decoded (FU-0258): normalised, and the same for the written form a wallet may use; a token that does not decode claims nothing; a success also reports it.
+#[test]
+fn a_denial_reports_the_address_the_proof_claimed() {
+    pollster::block_on(async {
+        let (sk, address) = keypair();
+        let chain = MockChain {
+            owns: false,
+            consumed: false,
+            blocked: false,
+        };
+        let params = VerifyParams::from(&cfg(false));
+        // Not an owner: denied, the claim is the proof's address in its canonical form.
+        let store = Nonces::default();
+        let (nonce, _) = store.issue("claim-1");
+        let token = build_token(&sk, &address, &nonce, None);
+        let (res, claimed) = verify_access_request_claimed(&params, &store, &token, &chain).await;
+        assert_eq!(res.unwrap_err(), Denied::NotOwner);
+        assert_eq!(claimed, Some(normalize_address(&address)));
+        // A signature made for another nonce is denied too, and the denial still names the claim (unproven: a correlator, not an identity).
+        let store = Nonces::default();
+        let (nonce, _) = store.issue("claim-2");
+        let signed_for_other =
+            decode_access_proof(&build_token(&sk, &address, "nonce-A", None)).unwrap();
+        let forged = BASE64_STANDARD.encode(
+            json!({"address": address, "nonce": nonce, "signature": signed_for_other.signature})
+                .to_string(),
+        );
+        let (res, claimed) = verify_access_request_claimed(&params, &store, &forged, &chain).await;
+        assert_eq!(res.unwrap_err(), Denied::BadSignature);
+        assert_eq!(claimed, Some(normalize_address(&address)));
+        // Garbage does not decode: nothing is claimed.
+        let (res, claimed) =
+            verify_access_request_claimed(&params, &store, "not-a-proof", &chain).await;
+        assert_eq!(res.unwrap_err(), Denied::BadProof);
+        assert_eq!(claimed, None);
     });
 }

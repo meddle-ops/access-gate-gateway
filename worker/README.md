@@ -66,6 +66,14 @@ rebuild, and re-run `npm test` and the size gate. `worker-build` honours `WASM_B
 them from the checksummed downloads, so nothing is fetched unverified at build time. `strip = true` breaks the build (workers-rs #1014);
 the opt-level is set by `wrangler.toml [build]` (`CARGO_PROFILE_RELEASE_OPT_LEVEL=s`) so the native builds are unaffected.
 
+## The denial log (FU-0034, FU-0258, D166)
+
+A refused request (401, 403, 409, 429) leaves one line in Workers Logs (about seven days on the Free plan): `denied status=<n> reason=<code or sentence>`. It holds no address, proof, token, IP or path. With the **secret** `LOG_HMAC_KEY` set
+(16 characters or more; a shorter one makes the Worker refuse to start, without repeating it) the line of a refused proof also ends ` claim=<eight hex>`: the first four bytes of
+`HMAC-SHA-256(key, "access-gate-denial-v1" 0x00 address)` for the address the proof **claimed**. The claim is not proven (a forged signature still names an address), so the tag is for telling one wallet's repeated refusals from many
+wallets', never for naming anyone; four bytes are too few to recover an address even with the key, and without the key nobody can test a guess. A request with no proof claimed nothing and has no tag. Rotating the key
+changes every tag from then on, which is the only cost. The key reaches the Worker through the deploy workflow (the GitHub secret `LOG_HMAC_KEY`, applied with the code), never a file.
+
 ## The machine credential (ADR-0016 stage 7)
 
 Besides `UPSTREAM_AUTH_HEADERS` (a Cloudflare Access service token), the Rust Worker can present a short-lived, per-request credential to a private origin that verifies it with the platform's identity contract (`relay-origin-proxy` in front of the Walrus relay). It is **off** until the secret `UPSTREAM_OIDC_KEY` is set.

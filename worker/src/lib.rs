@@ -61,6 +61,7 @@ use access_gate_gateway_core::chain::SuiRpc;
 use access_gate_gateway_core::config::Env as CoreEnv;
 use access_gate_gateway_core::gateway::{Gateway, JsonReply, Reply, RequestHead};
 use access_gate_gateway_core::headers::{cors_allowed_origin, via_is_looped};
+use access_gate_gateway_core::logtag::claim_tag;
 use access_gate_gateway_core::net::rate_key;
 use config::WorkerConfig;
 use out::{finish, Out};
@@ -143,12 +144,18 @@ fn client_ip(req: &web_sys::Request) -> String {
 }
 
 /// Convert a gateway reply to the response type.
-fn json_out(r: JsonReply) -> std::result::Result<Out, JsValue> {
+fn json_out(r: JsonReply, log_key: Option<&[u8]>) -> std::result::Result<Out, JsValue> {
     if let Some(d) = &r.diag {
         console_error!("{d}");
     }
-    // A refusal leaves one line with its status and reason and no address, proof or IP (D166, FU-0034).
-    if let Some(line) = json::denial_line(r.status, &r.body) {
+    // A refusal leaves one line with its status and reason and no address, proof or IP (D166, FU-0034). With `LOG_HMAC_KEY` set it also carries a keyed,
+    // truncated tag of the address the proof claimed, so repeated refusals of one wallet can be told apart from many wallets (FU-0258); the address itself is never logged.
+    let tag = r
+        .claimed
+        .as_deref()
+        .zip(log_key)
+        .map(|(a, k)| claim_tag(k, a));
+    if let Some(line) = json::denial_line(r.status, &r.body, tag.as_deref()) {
         console_log!("{line}");
     }
     Out::json(r.status, json::render(&r.body), r.allow)
@@ -235,7 +242,7 @@ async fn route(
         search: url.query().map(|q| format!("?{q}")).unwrap_or_default(),
     };
     match gateway.handle(&head, proxy_req).await {
-        Reply::Json(r) => json_out(r),
+        Reply::Json(r) => json_out(r, cfg.log_hmac_key.as_deref()),
         Reply::Upstream(out) => Ok(out),
     }
 }
