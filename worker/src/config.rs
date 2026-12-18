@@ -9,6 +9,7 @@
 //! | `PUBLIC_CACHE_TTL_SECS` | edge-cache TTL for public GETs (0 disables) | `60` |
 //! | `QUOTA_GUARD_ENABLED` | the scheduled quota guard | `false` |
 //! | `WORKERS_PLAN` | `free` or `paid` | `free` |
+//! | `LOG_HMAC_KEY` | **secret**: at least 16 characters; turns on the keyed tag of the claimed address in the denial log line (FU-0258, D166) | unset |
 //! | `NONCE_BACKEND` | only `durable-object` is accepted (the KV backend is not carried over) | unset |
 //! | `UPSTREAM_OIDC_KEY` | **secret**: the private ES256 JWK of the machine client; setting it turns the machine credential on (see below) | unset |
 //! | `UPSTREAM_OIDC_TOKEN_URL` | the identity provider's token endpoint (https); required with the key | unset |
@@ -80,6 +81,20 @@ impl UpstreamOidc {
     }
 }
 
+/// The shortest `LOG_HMAC_KEY` accepted: a shorter key would make the tag guessable by trying likely keys.
+const LOG_HMAC_KEY_MIN: usize = 16;
+
+/// Read `LOG_HMAC_KEY`: unset or blank means no tag; a key shorter than [`LOG_HMAC_KEY_MIN`] characters is an error whose message never contains the value.
+fn log_hmac_key(env: &dyn Env) -> anyhow::Result<Option<Vec<u8>>> {
+    let Some(v) = env.get("LOG_HMAC_KEY").filter(|v| !v.trim().is_empty()) else {
+        return Ok(None);
+    };
+    if v.len() < LOG_HMAC_KEY_MIN {
+        anyhow::bail!("LOG_HMAC_KEY must be at least {LOG_HMAC_KEY_MIN} characters");
+    }
+    Ok(Some(v.into_bytes()))
+}
+
 /// Everything the Worker reads at startup.
 #[derive(Clone)]
 pub struct WorkerConfig {
@@ -100,6 +115,8 @@ pub struct WorkerConfig {
     pub workers_plan: WorkersPlan,
     /// The machine credential presented to the upstream, when configured.
     pub upstream_oidc: Option<UpstreamOidc>,
+    /// The secret that keys the tag of a refused proof's claimed address in the denial log (`LOG_HMAC_KEY`); without it the line carries no tag. Never logged.
+    pub log_hmac_key: Option<Vec<u8>>,
 }
 
 impl WorkerConfig {
@@ -127,6 +144,7 @@ impl WorkerConfig {
             quota_guard_enabled: boolean(env, "QUOTA_GUARD_ENABLED", false)?,
             workers_plan: parse_workers_plan(env.get("WORKERS_PLAN").as_deref())?,
             upstream_oidc: UpstreamOidc::load(env)?,
+            log_hmac_key: log_hmac_key(env)?,
         })
     }
 }
@@ -188,6 +206,27 @@ mod tests {
         }
         assert!(load(&[("NONCE_SHARD", "global")]).unwrap().shard_global);
         assert!(load(&[("NONCE_BACKEND", "durable-object")]).is_ok());
+    }
+
+    /// `LOG_HMAC_KEY` is optional, blank means unset, a short key is refused, and the refusal never repeats the key (FU-0258).
+    #[test]
+    fn the_log_key_is_optional_long_enough_and_never_echoed() {
+        assert!(load(&[]).unwrap().log_hmac_key.is_none());
+        assert!(load(&[("LOG_HMAC_KEY", "   ")])
+            .unwrap()
+            .log_hmac_key
+            .is_none());
+        let key = "k".repeat(16);
+        assert_eq!(
+            load(&[("LOG_HMAC_KEY", &key)])
+                .unwrap()
+                .log_hmac_key
+                .as_deref(),
+            Some(key.as_bytes())
+        );
+        let short = "short-secret";
+        let e = load(&[("LOG_HMAC_KEY", short)]).err().unwrap().to_string();
+        assert!(e.contains("LOG_HMAC_KEY") && !e.contains(short), "{e}");
     }
 
     /// The kv backend is refused with a clear message.

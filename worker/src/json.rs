@@ -60,8 +60,9 @@ const DENIAL_STATUSES: [u16; 4] = [401, 403, 409, 429];
 ///
 /// It names the status and the reason code (`code` when the body has one, else the `error` text, both fixed strings the client sees anyway) and nothing else: no
 /// address, proof, token, IP or path, so the log cannot become a list of wallets. A keyed hash of the claimed address would let repeated denials be
-/// correlated; that needs the core to hand the claim up on a denial and is FU-0258.
-pub fn denial_line(status: u16, body: &Value) -> Option<String> {
+/// correlated; the core hands the claimed address up on a refusal and the Worker passes a keyed, truncated tag of it as `claim_tag` (FU-0258): eight hex characters, never the address or the key.
+pub fn denial_line(status: u16, body: &Value, claim_tag: Option<&str>) -> Option<String> {
+    // The status decides first: only the four refusals of the caller leave a line, whatever else is passed in.
     // Everything that is not a refusal of the caller (a success, a 405, a 5xx with its own diagnostic) leaves no denial line.
     if !DENIAL_STATUSES.contains(&status) {
         return None;
@@ -72,9 +73,20 @@ pub fn denial_line(status: u16, body: &Value) -> Option<String> {
         .or_else(|| body.get("error"))
         .and_then(Value::as_str)
         .unwrap_or("unspecified");
+    // The tag arrives from the core's HMAC and is always hex, but this function is the last thing before the log, so it checks again instead of trusting its caller.
+    // The tag is appended only when it is exactly eight lower-case hex characters, so nothing else can reach the line through it.
+    // Computed once, here, so the format of the whole line is in one function that the tests read.
+    let claim = claim_tag
+        .filter(|t| {
+            t.len() == 8
+                && t.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+        .map(|t| format!(" claim={t}"))
+        .unwrap_or_default();
     // The reason is rendered as a JSON string so a stray newline or quote cannot forge a second log line.
     Some(format!(
-        "denied status={status} reason={}",
+        "denied status={status} reason={}{claim}",
         Value::String(reason.to_string())
     ))
 }
@@ -117,22 +129,23 @@ mod tests {
         assert_eq!(
             denial_line(
                 403,
-                &json!({"error": "address does not hold the required access NFT"})
+                &json!({"error": "address does not hold the required access NFT"}),
+                None
             )
             .as_deref(),
             Some(r#"denied status=403 reason="address does not hold the required access NFT""#)
         );
         // A coded reply logs the code, not the sentence.
         assert_eq!(
-            denial_line(409, &json!({"error": "busy", "code": "leased"})).as_deref(),
+            denial_line(409, &json!({"error": "busy", "code": "leased"}), None).as_deref(),
             Some(r#"denied status=409 reason="leased""#)
         );
         assert_eq!(
-            denial_line(401, &json!({})).as_deref(),
+            denial_line(401, &json!({}), None).as_deref(),
             Some(r#"denied status=401 reason="unspecified""#)
         );
         assert_eq!(
-            denial_line(429, &json!({"error": "rate limit exceeded"})).as_deref(),
+            denial_line(429, &json!({"error": "rate limit exceeded"}), None).as_deref(),
             Some(r#"denied status=429 reason="rate limit exceeded""#)
         );
     }
@@ -142,7 +155,7 @@ mod tests {
     fn other_replies_are_not_denials() {
         for status in [200, 204, 304, 405, 413, 500, 502, 503, 508] {
             assert_eq!(
-                denial_line(status, &json!({"error": "x"})),
+                denial_line(status, &json!({"error": "x"}), None),
                 None,
                 "{status}"
             );
@@ -153,9 +166,40 @@ mod tests {
     #[test]
     fn the_reason_cannot_forge_a_second_line() {
         // The reason carries a newline and a quote: the line must stay one line.
-        let line = denial_line(403, &json!({"error": "a\nfake line\" status=200"})).unwrap();
+        let line = denial_line(403, &json!({"error": "a\nfake line\" status=200"}), None).unwrap();
         // No raw newline, and the escaped form is present.
         assert!(!line.contains('\n'));
         assert!(line.contains(r#"\n"#));
+    }
+
+    /// A claim tag is appended as `claim=<eight hex>`; anything else offered as a tag (an address, a key, a longer or upper-case string, a line break) is dropped, so the tag cannot carry a secret or forge a line.
+    #[test]
+    fn a_denial_line_carries_only_a_well_formed_claim_tag() {
+        let body = json!({"error": "signature does not recover address"});
+        // A well-formed tag is appended after the reason, so a log search for `reason=` still finds the line.
+        assert_eq!(
+            denial_line(403, &body, Some("0a1b2c3d")).as_deref(),
+            Some(r#"denied status=403 reason="signature does not recover address" claim=0a1b2c3d"#)
+        );
+        // Each of these would put something other than eight lower-case hex characters into the log: the wrong case, the wrong length, an address, a forged second line, non-hex letters, nothing.
+        for bad in [
+            "0A1B2C3D",
+            "0a1b2c3",
+            "0a1b2c3d4",
+            "0x1234567890abcdef",
+            "0a1b2c3d\nstatus=200",
+            "ghijklmn",
+            "",
+        ] {
+            assert_eq!(
+                denial_line(403, &body, Some(bad)).as_deref(),
+                Some(r#"denied status=403 reason="signature does not recover address""#),
+                "{bad:?}"
+            );
+        }
+        // A success is not a denial: a tag offered with it still leaves no line, so the tag cannot turn a normal request into a log entry.
+        assert_eq!(denial_line(200, &body, Some("0a1b2c3d")), None);
+        // A 5xx has its own diagnostic and is not a refusal of the caller, so it has no denial line even with a tag.
+        assert_eq!(denial_line(503, &body, Some("0a1b2c3d")), None);
     }
 }

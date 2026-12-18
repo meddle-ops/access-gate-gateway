@@ -25,7 +25,7 @@
 //! 9. ownership mode: forward. Single-use mode: [`Gateway::redeem_and_forward`].
 
 use crate::config::GatewayConfig;
-use crate::decision::{verify_access_request, ChainQuery, Denied, VerifyParams};
+use crate::decision::{verify_access_request_claimed, ChainQuery, Denied, VerifyParams};
 use crate::forward::is_forwarded_method;
 use crate::headers::{extract_proof_token, via_is_looped};
 use crate::redemption::{Commit, Lease};
@@ -63,6 +63,9 @@ pub struct JsonReply {
     pub allow: Option<&'static str>,
     /// Operator-only detail for the log (a store or commit failure). Never sent to the client.
     pub diag: Option<String>,
+    /// The address (normalised) that a refused proof claimed, for the operator's denial log (a keyed hash of it, [`crate::logtag`], FU-0258). Unproven when the signature failed, so a
+    /// correlator and not an identity; never sent to the client, never part of the body, so the two platforms' answers stay identical.
+    pub claimed: Option<String>,
 }
 
 impl JsonReply {
@@ -73,6 +76,7 @@ impl JsonReply {
             body,
             allow: None,
             diag: None,
+            claimed: None,
         }
     }
 
@@ -84,6 +88,12 @@ impl JsonReply {
     /// `{"error": reason, "code": code}`: the machine-readable code a client can act on.
     pub fn coded(status: u16, reason: &str, code: &str) -> Self {
         Self::new(status, json!({ "error": reason, "code": code }))
+    }
+
+    /// Attach the address a refused proof claimed (for the denial log only).
+    fn with_claimed(mut self, claimed: Option<String>) -> Self {
+        self.claimed = claimed;
+        self
     }
 
     /// Attach operator-only detail for the log.
@@ -240,14 +250,14 @@ impl<S: StateStore, C: ChainQuery, U: Upstream> Gateway<'_, S, C, U> {
         }
 
         // Step 6: verify the proof (signature, nonce, ownership, and the consume transaction in single-use mode).
-        let verified =
-            match verify_access_request(&VerifyParams::from(cfg), self.state, &token, self.chain)
-                .await
-            {
-                Ok(v) => v,
-                // Every denial is mapped in one place (`denied_reply`) so the status for each failure cannot drift.
-                Err(d) => return json(denied_reply(&d)),
-            };
+        let (outcome, claimed) =
+            verify_access_request_claimed(&VerifyParams::from(cfg), self.state, &token, self.chain)
+                .await;
+        let verified = match outcome {
+            Ok(v) => v,
+            // Every denial is mapped in one place (`denied_reply`) so the status for each failure cannot drift; the claim rides along for the log only.
+            Err(d) => return json(denied_reply(&d).with_claimed(claimed)),
+        };
         // Step 7: a second budget per verified address, so one wallet cannot use many IPs to get around the per-IP limit.
         if let Err(r) = self.charge(RateScope::Address, &verified.address).await {
             return json(r);
@@ -875,10 +885,26 @@ mod tests {
             owns: Ok(false),
             consume: Ok(true),
         };
-        assert_error(
+        let denied = assert_error(
             run(&cfg, &Fake::new(), &chain, &up, &h),
             403,
             "address does not hold the required access NFT",
+        );
+        // The denial carries the address the proof claimed, for the operator's log (FU-0258), and the body the client sees names nothing of it.
+        let claimed = denied
+            .claimed
+            .clone()
+            .expect("a denied proof carries its claim");
+        assert!(
+            claimed.starts_with("0x") && claimed.len() == 66,
+            "{claimed}"
+        );
+        assert!(!denied.body.to_string().contains(&claimed[2..]));
+        // A request with no proof, and a rate limit, claim nothing.
+        assert!(
+            json_of(run(&cfg, &Fake::new(), &chain, &up, &head("POST", "/v1/x")))
+                .claimed
+                .is_none()
         );
         // a replayed / expired nonce
         let state = Fake::new();

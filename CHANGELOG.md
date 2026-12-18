@@ -6,6 +6,10 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+## 0.0.42 - 2026-12-17
+
+- The denial log can tell one wallet's repeated refusals from many wallets' (FU-0258, D166). The core hands the address a refused proof **claimed** up with the denial (`verify_access_request_claimed`, `JsonReply::claimed`; the old `verify_access_request` is unchanged, the claim is never in a body, so the two gateways' answers and the differential run are unchanged), and `logtag::claim_tag` turns it into eight hex characters: `HMAC-SHA-256(key, "access-gate-denial-v1" 0x00 address)`, first four bytes, with HMAC written out over `sha2` and checked against RFC 4231. The Worker appends ` claim=<tag>` to its `denied status=… reason=…` line only when the new secret `LOG_HMAC_KEY` (at least 16 characters, else the Worker refuses to start) is set; without it the line is as before. The address and the key are never logged (a workerd test reads the log and checks both, and recomputes the tag with Node's HMAC). `deploy-worker-rust.yml` checks the key's length and applies the secret with the code in one version (`secret bulk`), leaving the other secrets as the live version has them.
+
 ## 0.0.41 - 2026-12-12
 
 - The gateway's own errors answer as RFC 9457 problem documents when the client sends `Accept: application/problem+json` (FU-0278, D178): `type` `about:blank`, `title` (the status phrase), `status`, `detail` (the `error` sentence), with `error`, `code`, `nonce` and `expiresAt` kept as extension members, content type `application/problem+json` and `Vary: Accept`. A request without that Accept (including `*/*`, `application/json` and `q=0`) gets the legacy body byte for byte, with no extra header, so the differential run against the TypeScript Worker is unchanged (13 scenarios green). The rules are one module in the shared core (`problem`), applied by the Worker (`Out::negotiate_problem`, after the route) and by the native gateway (`negotiate`, in the outermost layer; an upstream's own answer is never converted). The legacy body is retired with the next protocol version.

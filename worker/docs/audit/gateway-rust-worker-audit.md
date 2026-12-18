@@ -30,8 +30,8 @@
 **Reviewer:** Internal review
 **Severity ceiling:** High — the Worker is the only paywall in front of the operator's Walrus relay: a verification bypass gives unpaid uploads at the operator's
   cost, and a redemption flaw lets one paid consume buy many uploads. It holds no user funds and signs nothing on-chain, so nothing reaches Critical.
-**Status:** first pass 2026-11-07, Part B pass 2026-11-26 — 16 findings dispositioned (**7 RESOLVED**: F58, F60, F62, F63, F65, F67, F68; **6 MITIGATED**: F51, F53, F54, F55, F57, F59; **1 ACCEPTED-RISK**: F52;
-  **2 DEFERRED**: F61, F64) plus **2 Positive** (F56, F66) — 18 findings, F51–F68. Items that need Cloudflare or the maintainer are follow-ups FU-0029 to FU-0037.
+**Status:** first pass 2026-11-07, Part B pass 2026-11-26 — 16 findings dispositioned (**8 RESOLVED**: F58, F60, F62, F63, F64, F65, F67, F68; **6 MITIGATED**: F51, F53, F54, F55, F57, F59; **1 ACCEPTED-RISK**: F52;
+  **1 DEFERRED**: F61) plus **2 Positive** (F56, F66) — 18 findings, F51–F68. Items that need Cloudflare or the maintainer are follow-ups FU-0029 to FU-0037.
 
 **Toolchain:** `rust-version = "1.91"` for the Worker crate (workers-rs needs it); core and gateway-rust stay at 1.88 (the `msrv` job checks those two)
   **Edition:** 2021
@@ -100,7 +100,7 @@ Sui-client, Walrus, Auth and Proxy lenses to the Worker as it is.
 - **A wasm32-only truncation (F60, Info, RESOLVED)** in the protobuf length (`as usize` on a 32-bit target), fixed with `usize::try_from`.
 - **Stale status text (F62, Info, RESOLVED):** `SECURITY.md`, `README.md`, `AGENTS.md`, `CLAUDE.md` and the `gateway-workers` documents still described the TypeScript
   Worker as live and the Rust Worker as not deployed.
-- **Open, Low:** grants and denials are not logged (F64: decided 2026-12-06, D166, implemented in part, live at the next deploy; the keyed address hash is FU-0258). The Sui RPC response size (F63) and the relay `304` (F65) are resolved.
+- **Open, Low:** none from F64 any more (denials are logged since 0.0.41, with a keyed address tag from 0.0.42 when `LOG_HMAC_KEY` is set: FU-0034, FU-0258, D166). The Sui RPC response size (F63) and the relay `304` (F65) are resolved.
 
 - **Part B documentation pass, 2026-11-26 (F67, F68, both Low, RESOLVED).** Two rejected `ALLOWED_ORIGINS` / `PUBLIC_PATHS` entries were repeated in the start-up error (core and TypeScript Worker); an exported core function had no caller; Dependabot carried a rule for an image the Dockerfile does not use. Every file of the repository is now annotated to the documentation standard.
 
@@ -417,7 +417,7 @@ own history sections are unchanged. The npm package page of `@meddleware/access-
 
 ### F64 — Grants and denials are not logged, and `wrangler.toml` has no `[observability]` block
 
-**Severity:** Low   **Disposition:** DEFERRED (FU-0034 decided and partly implemented, D166; the keyed address hash is FU-0258; the logging takes effect at the next Worker deploy, FU-0031)
+**Severity:** Low   **Disposition:** RESOLVED 2026-12-17 (FU-0034, FU-0258, D166; denials logged since 0.0.41, the keyed address tag in 0.0.42)
 **Where:** `worker/src/lib.rs`, `worker/src/upstream.rs`, `worker/wrangler.toml`; as first found, `grep console_` in `worker/src` showed only store, commit, misconfiguration, upstream-failure and quota diagnostics.
 
 **Issue:** The AUTH lens's *Audit trail* row wants grants, denials and administrative changes logged with subject, action and outcome (never the credential). The Worker logs none of the decisions, and no `[observability]` setting is committed, so whether
@@ -425,7 +425,7 @@ even the diagnostics are retained depends on a dashboard setting that was not re
 
 **Impact:** After an incident the operator can see status counts in Cloudflare analytics but not which address was denied for which reason.
 
-**Remediation / evidence:** Decided 2026-12-06 (D166, FU-0034, OQ3): the Worker logs denials and errors, never an address; one line per denial with the reason code, plus error-level diagnostics, through Workers Logs, about 7 days on the Free plan, no long-term store. **Implemented in part** (uncommitted in the working tree at the time of this entry, `main` at `e9a8af1`): `json::denial_line` (`worker/src/json.rs:54`) yields `denied status=<n> reason=<code>` for 401, 403, 409 and 429 only and carries no address, proof, token, IP or path (the reason is rendered as a JSON string so it cannot forge a second line); `json_out` logs it (`worker/src/lib.rs:151`); `worker/wrangler.toml:43-51` enables `[observability]` with `invocation_logs = false` (invocation logs would record each request's URL and metadata). `cargo test denial` in `worker/` passes (2 tests: `a_denial_line_names_status_and_reason_only`, `other_replies_are_not_denials`); FU-0034 records the workerd suites at 192 of 192 (not re-run here). **Still open, so F64 stays DEFERRED:** (1) the truncated keyed hash of the claimed address of D166 needs the core's `Denied` value to carry the claim and a `LOG_HMAC_KEY` secret: FU-0258; (2) none of this is live until the maintainer's Worker deploy (FU-0031); (3) retention (about 7 days, Free plan) is to be recorded in the audit and the privacy notice once deployed.
+**Remediation / evidence:** Decided 2026-12-06 (D166, FU-0034, OQ3): the Worker logs denials and errors, never an address; one line per denial with the reason code, plus error-level diagnostics, through Workers Logs, about 7 days on the Free plan, no long-term store. **Implemented in part** (uncommitted in the working tree at the time of this entry, `main` at `e9a8af1`): `json::denial_line` (`worker/src/json.rs:54`) yields `denied status=<n> reason=<code>` for 401, 403, 409 and 429 only and carries no address, proof, token, IP or path (the reason is rendered as a JSON string so it cannot forge a second line); `json_out` logs it (`worker/src/lib.rs:151`); `worker/wrangler.toml:43-51` enables `[observability]` with `invocation_logs = false` (invocation logs would record each request's URL and metadata). `cargo test denial` in `worker/` passes (2 tests: `a_denial_line_names_status_and_reason_only`, `other_replies_are_not_denials`); FU-0034 records the workerd suites at 192 of 192 (not re-run here). **Completed 2026-12-17 (FU-0258):** the core hands the address a refused proof claimed up with the denial (`verify_access_request_claimed`, `JsonReply::claimed`; never in a body, so the differential run is unchanged), `logtag::claim_tag` makes the first four bytes of `HMAC-SHA-256(key, "access-gate-denial-v1" 0x00 address)` (HMAC checked against RFC 4231), and the Worker appends ` claim=<tag>` to the denial line when the secret `LOG_HMAC_KEY` (16 characters or more) is set. `worker/tests/denial-log.test.mjs` runs the built Worker under workerd: the tag equals an independent Node HMAC, is stable per wallet, differs between wallets, is absent when nothing was claimed or no key is set, the address and the key never appear in the log, and a short key fails closed without being echoed. The logging itself has been live since 0.0.41 (2026-12-12). Retention is about seven days on the Free plan (D166) and is recorded in the processing record (P3).
 
 ### F65 — A `304 Not Modified` from the relay is treated as a redirect and becomes a `502`
 

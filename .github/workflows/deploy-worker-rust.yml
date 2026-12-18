@@ -177,6 +177,15 @@ jobs:
         working-directory: .
         run: cargo run --quiet --locked -p access-gate-gateway-ci -- check-upstream-oidc
 
+      # The key of the denial log's address tag (FU-0258): the Worker refuses a key under 16 characters (every request would answer 500), so a short one is stopped here, before anything goes live. Only its length is checked; nothing is printed.
+      - name: Check LOG_HMAC_KEY (when supplied from GitHub)
+        env:
+          LOG_HMAC_KEY: ${{ secrets.LOG_HMAC_KEY }}
+        run: |
+          if [ -n "${LOG_HMAC_KEY}" ] && [ "${#LOG_HMAC_KEY}" -lt 16 ]; then
+            echo "::error::the GitHub secret LOG_HMAC_KEY is shorter than 16 characters"; exit 1
+          fi
+
       # Shadow: a new script with its own configuration and secrets. Cutover: the live script, with its secret applied together with the code when one is supplied.
       - name: Deploy
         env:
@@ -184,6 +193,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           UPSTREAM_AUTH_HEADERS: ${{ secrets.UPSTREAM_AUTH_HEADERS }}
           UPSTREAM_OIDC_KEY: ${{ secrets.UPSTREAM_OIDC_KEY }}
+          LOG_HMAC_KEY: ${{ secrets.LOG_HMAC_KEY }}
           UPSTREAM_URL: ${{ secrets.UPSTREAM_URL }}
           SUI_RPC_AUTH_HEADER: ${{ secrets.SUI_RPC_AUTH_HEADER }}
           MODE: ${{ inputs.mode }}
@@ -210,23 +220,26 @@ jobs:
             if [ -n "${UPSTREAM_OIDC_KEY}" ]; then
               printf '%s' "${UPSTREAM_OIDC_KEY}" | npx wrangler secret put UPSTREAM_OIDC_KEY --config wrangler.shadow.toml
             fi
+            if [ -n "${LOG_HMAC_KEY}" ]; then
+              printf '%s' "${LOG_HMAC_KEY}" | npx wrangler secret put LOG_HMAC_KEY --config wrangler.shadow.toml
+            fi
             echo "Shadow Worker ${WORKER_NAME} deployed; point integrations/paywall at it with --relay ${GATEWAY_ORIGIN}"
             exit 0
           fi
           # cutover: over the live script, same name / class / migration tag.
-          if [ -z "${UPSTREAM_AUTH_HEADERS}" ] && [ -z "${UPSTREAM_OIDC_KEY}" ]; then
+          if [ -z "${UPSTREAM_AUTH_HEADERS}" ] && [ -z "${UPSTREAM_OIDC_KEY}" ] && [ -z "${LOG_HMAC_KEY}" ]; then
             npx wrangler deploy --message "${GITHUB_SHA} (Rust Worker)"
             exit 0
           fi
           # Code and secret switch together: upload a version (no traffic), add the secret to it as a
           # tagged version, then send all traffic to that version.
           npx wrangler versions upload --message "${GITHUB_SHA} (Rust Worker)" --tag "${TAG}-code"
-          if [ -z "${UPSTREAM_OIDC_KEY}" ]; then
+          if [ -z "${UPSTREAM_OIDC_KEY}" ] && [ -z "${LOG_HMAC_KEY}" ]; then
             printf '%s' "${UPSTREAM_AUTH_HEADERS}" | npx wrangler versions secret put UPSTREAM_AUTH_HEADERS --message "${GITHUB_SHA} + UPSTREAM_AUTH_HEADERS" --tag "${TAG}"
           else
-            # Both secrets go into ONE new version (`secret bulk`), from a private file that is removed at once; nothing is on a command line or in the log.
+            # The secrets that were supplied go into ONE new version (`secret bulk`), from a private file that is removed at once; nothing is on a command line or in the log. A secret that is not supplied is left as the live version has it.
             secrets="$(mktemp)"; trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
-            jq -n --arg auth "${UPSTREAM_AUTH_HEADERS}" --arg key "${UPSTREAM_OIDC_KEY}" '{UPSTREAM_OIDC_KEY: $key} + (if $auth != "" then {UPSTREAM_AUTH_HEADERS: $auth} else {} end)' > "$secrets"
+            jq -n --arg auth "${UPSTREAM_AUTH_HEADERS}" --arg key "${UPSTREAM_OIDC_KEY}" --arg log "${LOG_HMAC_KEY}" '{} + (if $key != "" then {UPSTREAM_OIDC_KEY: $key} else {} end) + (if $auth != "" then {UPSTREAM_AUTH_HEADERS: $auth} else {} end) + (if $log != "" then {LOG_HMAC_KEY: $log} else {} end)' > "$secrets"
             npx wrangler versions secret bulk "$secrets" --message "${GITHUB_SHA} + secrets" --tag "${TAG}"
             rm -f "$secrets"
           fi

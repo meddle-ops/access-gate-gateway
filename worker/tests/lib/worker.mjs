@@ -80,7 +80,7 @@ export function baseVars(extra = {}) {
  * @param {string} [o.config] a wrangler.toml to derive from (default: this crate's)
  * @param {boolean} [o.scheduled] pass --test-scheduled
  */
-export async function startWorker({ build = 'prod', vars, main, config, scheduled = false, name = 'w', dropDo = false, healthPath = '/healthz' }) {
+export async function startWorker({ build = 'prod', vars, main, config, scheduled = false, name = 'w', dropDo = false, healthPath = '/healthz', logLevel = 'info' }) {
   // Read the real wrangler.toml so a variable added there is what the tests run with.
   const toml = parse(fs.readFileSync(config ?? path.join(WORKER_DIR, 'wrangler.toml'), 'utf8'))
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `access-gate-gateway-${name}-`))
@@ -99,7 +99,7 @@ export async function startWorker({ build = 'prod', vars, main, config, schedule
   const port = await freePort()
   const args = [
     'dev', '-c', cfgPath, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(await freePort()),
-    '--persist-to', path.join(dir, 'state'), '--log-level', 'info',
+    '--persist-to', path.join(dir, 'state'), '--log-level', logLevel,
   ]
   if (scheduled) args.push('--test-scheduled')
   const child = spawn(WRANGLER, args, {

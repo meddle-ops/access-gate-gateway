@@ -8,8 +8,9 @@ import { baseVars, startWorker } from './worker.mjs'
  * @param {'prod'|'hooks'} [o.build]
  * @param {object} [o.upstream] startUpstream options
  * @param {string|null} [o.upstreamUrl] override UPSTREAM_URL (null: leave the stub's)
+ * @param {'info'|'log'|'debug'} [o.logLevel] wrangler's log level; `log` is needed to see the Worker's own `console.log` lines (the denial line)
  */
-export async function fixture({ vars = {}, build = 'prod', upstream: uo = {}, upstreamUrl, name = 'f', scheduled = false, dropDo = false } = {}) {
+export async function fixture({ vars = {}, build = 'prod', upstream: uo = {}, upstreamUrl, name = 'f', scheduled = false, dropDo = false, logLevel } = {}) {
   const rpc = await startFullnode()
   const up = await startUpstream(uo)
   const w = await startWorker({
@@ -17,6 +18,7 @@ export async function fixture({ vars = {}, build = 'prod', upstream: uo = {}, up
     name,
     scheduled,
     dropDo,
+    logLevel,
     vars: baseVars({ UPSTREAM_URL: upstreamUrl ?? up.url, SUI_RPC_URL: rpc.url, ...vars }),
   })
   return {

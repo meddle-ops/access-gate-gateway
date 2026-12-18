@@ -33,6 +33,8 @@ pub mod gateway;
 pub mod grpc;
 /// Header policy as lists and predicates, with no HTTP library.
 pub mod headers;
+/// A short keyed tag of a claimed address, for the denial log (FU-0258).
+pub mod logtag;
 /// The machine credential the Worker presents to a private origin: a signed client assertion, a DPoP proof for each request and the token response (RFC 7523, RFC 9449).
 pub mod machine;
 /// Client identity for rate limiting (a key, never an authenticator).
