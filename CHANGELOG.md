@@ -62,3 +62,10 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 - The chain client's tests moved from `gateway-rust/src/sui_rpc.rs` to `gateway-rust/src/sui_rpc_tests.rs`, next to `router_tests.rs`; no test changed.
 - Dependabot no longer carries an ignore rule for the `golang` image, which the Dockerfile does not use.
 - No other behaviour change.
+
+## [0.0.43] - 2026-12-19
+
+### Changed
+
+- Published from the GitHub organisation `meddleware-hq`: the repository moved, so the release signature, provenance and registry namespace follow. No code change.
+
