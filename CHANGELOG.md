@@ -63,6 +63,12 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 - Dependabot no longer carries an ignore rule for the `golang` image, which the Dockerfile does not use.
 - No other behaviour change.
 
+## [0.0.44] - 2026-12-19
+
+### Changed
+
+- Published from the GitHub organisation `meddleware-hq`: the repository moved, so the release signature, provenance and registry namespace follow. No code change.
+
 ## [0.0.43] - 2026-12-19
 
 ### Changed
