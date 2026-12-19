@@ -32,7 +32,7 @@ else changes.
 Clone or fork the repo, then work from the `gateway-workers/` directory:
 
 ```bash
-git clone https://github.com/meddleware-org/access-gate-gateway.git
+git clone https://github.com/meddleware-hq/access-gate-gateway.git
 cd access-gate-gateway/gateway-workers
 npm install
 ```

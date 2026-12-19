@@ -6,7 +6,7 @@
   "license": "0BSD",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/meddleware-org/access-gate-gateway.git",
+    "url": "git+https://github.com/meddleware-hq/access-gate-gateway.git",
     "directory": "gateway-workers"
   },
   "main": "src/index.ts",

@@ -56,7 +56,7 @@
 - npm `@meddleware/access-gate-gateway` **0.0.23** (tag `v0.0.23` = `31c0f15`, released 2026-10-19; SLSA v1 provenance
   attestation present and `latest`, checked with `npm view` 2026-10-19; the same version is the crate
   `access-gate-gateway` 0.0.23 on crates.io, not yanked, and the `gateway-rust` image
-  `quay.io/meddleware-org/access-gate-gateway:0.0.23` = index `sha256:0d0be82ada8f757ebc0b036030962487914e2c0e39b8173455c595b97a3f535a`
+  `quay.io/meddleware/access-gate-gateway:0.0.23` = index `sha256:0d0be82ada8f757ebc0b036030962487914e2c0e39b8173455c595b97a3f535a`
   from the quay API; the `docker-publish` run 39184480792 passed "Scan the published image (Trivy)" before
   "Sign images (keyless)"; npm run 39184480907 and crates.io run 39184480796 succeeded). Previously **0.0.22** (tag `v0.0.22` = `3189969`; published
   2026-10-10T18:49Z, SLSA v1 provenance attestation present, checked 2026-10-18). 0.0.21 (tag `v0.0.21` =
@@ -1665,7 +1665,7 @@ installed copy.
 
 | Item | State |
 | --- | --- |
-| Who can deploy | anyone who can run `workflow_dispatch` on `main` in `meddleware-org/access-gate-gateway`, subject to the `production` environment (deployment branch policy `main` only, **verified 2026-10-09**; no required reviewers, admins may bypass); anyone holding `CLOUDFLARE_API_TOKEN` or Cloudflare dashboard access |
+| Who can deploy | anyone who can run `workflow_dispatch` on `main` in `meddleware-hq/access-gate-gateway`, subject to the `production` environment (deployment branch policy `main` only, **verified 2026-10-09**; no required reviewers, admins may bypass); anyone holding `CLOUDFLARE_API_TOKEN` or Cloudflare dashboard access |
 | Who can `wrangler secret put` | the same token (the workflow uses `versions secret put`/`delete`) |
 | Token scopes | target recorded (Workers Scripts:Edit + Workers Routes:Edit on the one zone, expiry ≤ 1 year; OQ4); the live token is unverified (F31, operator) |
 | Deploy only after CI | Yes — `needs: ci` (`node-ci.yml`: audit, vectors check, type-check, lint, both test pools); `if: github.ref == 'refs/heads/main'` |

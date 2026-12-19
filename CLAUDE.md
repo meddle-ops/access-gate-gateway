@@ -150,7 +150,7 @@ verify the vectors. A test failure here means the implementations have diverged 
 The gateway enforces NFT ownership — it does not collect commission directly. Commission (20 bps
 per access NFT purchase) is collected on-chain via the `access_gate` Move package's
 `PlatformConfig` object. The gateway is the enforcement layer; the `access_gate` Move package
-is the economic layer. See [`access-gate-sui`](https://github.com/meddleware-org/access-gate-sui)
+is the economic layer. See [`access-gate-sui`](https://github.com/meddleware-hq/access-gate-sui)
 for the on-chain side.
 
 ## Gateway selection guide
