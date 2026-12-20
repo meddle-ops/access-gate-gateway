@@ -6,7 +6,7 @@
 
 A high-performance, generic **NFT-gated reverse proxy** (Rust / Axum / Tokio). Put it in front of
 any HTTP upstream to restrict access to holders of an
-[`access_gate`](https://github.com/meddleware-org/access-gate-sui)
+[`access_gate`](https://github.com/meddleware-hq/access-gate-sui)
 NFT — an upload relay, a website, a game API, anything.
 
 Wire-identical to the [Cloudflare Workers gateway](../gateway-workers/): same routes, status codes,
@@ -86,7 +86,7 @@ access-gate-gateway
 ### Option C — Build from source
 
 ```bash
-git clone https://github.com/meddleware-org/access-gate-gateway.git
+git clone https://github.com/meddleware-hq/access-gate-gateway.git
 cd access-gate-gateway        # the Cargo workspace root (core/ and gateway-rust/)
 cargo build --release -p access-gate-gateway
 
@@ -269,11 +269,11 @@ cosign by the publish workflow, with an SPDX SBOM attestation and a build-proven
 Verify against the workflow identity before running one:
 
 ```bash
-cosign verify quay.io/meddleware-org/access-gate-gateway@sha256:<digest> \
-  --certificate-identity-regexp '^https://github.com/meddleware-org/access-gate-gateway/\.github/workflows/docker-publish\.yml@refs/tags/v' \
+cosign verify quay.io/meddleware/access-gate-gateway@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/meddleware-hq/access-gate-gateway/\.github/workflows/docker-publish\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-cosign verify-attestation --type spdxjson quay.io/meddleware-org/access-gate-gateway@sha256:<digest> \
-  --certificate-identity-regexp '^https://github.com/meddleware-org/access-gate-gateway/\.github/workflows/docker-publish\.yml@refs/tags/v' \
+cosign verify-attestation --type spdxjson quay.io/meddleware/access-gate-gateway@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/meddleware-hq/access-gate-gateway/\.github/workflows/docker-publish\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

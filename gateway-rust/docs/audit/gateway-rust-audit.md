@@ -32,7 +32,7 @@
   RUSTSEC-2026-0347 and the Brotli certificate-decompression advisory, found by `cargo deny` after 0.0.22 and fixed on `main`
   on 2026-10-18) and the Dependabot cargo group (tokio 1.53.3, hyper 1.12.0, serde_json 1.0.154, proptest 1.12.0; lockfile read 2026-10-19).
   Checked 2026-10-19: crates.io `access-gate-gateway` max version 0.0.23 (updated 2026-10-19T01:17Z, not yanked); npm sibling 0.0.23
-  with an SLSA v1 provenance attestation; image `quay.io/meddleware-org/access-gate-gateway:0.0.23` (also tagged `0.0` and `latest`) =
+  with an SLSA v1 provenance attestation; image `quay.io/meddleware/access-gate-gateway:0.0.23` (also tagged `0.0` and `latest`) =
   index `sha256:0d0be82ada8f757ebc0b036030962487914e2c0e39b8173455c595b97a3f535a` (quay API); `docker-publish` run 39184480792 passed
   "Scan the published image (Trivy)" before "Sign images (keyless)" (the self-hosted-mirror jobs failed at registry login as before). The
   cosign signature, SBOM and provenance were not verified by me. Still **not deployed** (see the first bullet): the published image now carries the
@@ -47,7 +47,7 @@
   2026-10-08T08:19Z; 0.0.18–0.0.21 since the first pass) was the version of the 2026-10-09 and first 2026-10-10
   reads. The npm sibling `@meddleware/access-gate-gateway` 0.0.22 was published 2026-10-10T18:49Z with an SLSA v1
   provenance attestation (checked 2026-10-18).
-- Image `quay.io/meddleware-org/access-gate-gateway:0.0.22` (tagged `0.0` and `latest` until 0.0.23; multi-arch index
+- Image `quay.io/meddleware/access-gate-gateway:0.0.22` (tagged `0.0` and `latest` until 0.0.23; multi-arch index
   `sha256:e207add604e54bda370f42e6429540b58f6f1467c6457241300232958fcab23d`, pushed 2026-10-10T18:54Z by
   `docker-publish.yml` run 38077120738, success; read on 2026-10-18 through quay's public API and `skopeo`). In
   that run the verify jobs (Rust gateway with the Redis round trip and coverage, MSRV, Trivy on the Dockerfile),
@@ -122,7 +122,7 @@
 **Aggregator / publisher hosts:** n/a   **Tip ceiling:** n/a (client-side; relay-enforced)
 **Epoch default / maximum:** n/a   **Deletable default:** n/a
 
-**Images:** `quay.io/meddleware-org/access-gate-gateway:<semver>` (0.0.23 = `@sha256:0d0be82a…535a`, read 2026-10-19; 0.0.22 = `@sha256:e207add6…b23d`, read 2026-10-18;
+**Images:** `quay.io/meddleware/access-gate-gateway:<semver>` (0.0.23 = `@sha256:0d0be82a…535a`, read 2026-10-19; 0.0.22 = `@sha256:e207add6…b23d`, read 2026-10-18;
   0.0.21 = `@sha256:f7d627eb…9281`) and `docker.io/<DOCKERHUB_NAMESPACE>/access-gate-gateway:<semver>`
   (multi-arch index, signed at the index digest by the workflow; not re-verified here); best-effort
   `<PRIVATE_REGISTRY>/<PRIVATE_NAMESPACE>/access-gate-gateway:<semver>` (the same index digest, copied by `mirror-private`; it was an unsigned `<sha>-<arch>` rebuild before 2026-10-19)
@@ -1066,7 +1066,7 @@ never logged. The startup `info` line no longer carries `UPSTREAM_URL`, `Gateway
 - `gateway-rust/CLAUDE.md`: "Published to GHCR" (the workflow pushes to quay.io + Docker Hub); "See
   `infrastructure/k8s/` in the vault monorepo" (no such tree in this polyrepo workspace); "`limiter`:
   per-address" (omits `ip_limiter`).
-- Root `README.md:7`: links `access_gate` to `github.com/meddleware-org/vault` (should be
+- Root `README.md:7`: links `access_gate` to `github.com/meddleware-hq/vault` (should be
   `access-gate-sui`).
 - `gateway-workers/wrangler.toml:3`: "Rust gateway (../gateway)" (the path is `gateway-rust`).
 - `src/config.rs:215`: `env_or` doc vs behaviour (F8).
@@ -2331,7 +2331,7 @@ PROXY lens:
     installed locally; green in CI on the previous tag).
 - 2026-10-18 — released (0.0.22), not deployed (by decision); consumers: none (the Workers gateway is the deployed one and moved to the
   same version). Crate `access-gate-gateway` 0.0.22 (crates.io default version), npm `@meddleware/access-gate-gateway` 0.0.22 (published
-  2026-10-10T18:49Z, SLSA v1 provenance via `dist.attestations`), image `quay.io/meddleware-org/access-gate-gateway:0.0.22` (index
+  2026-10-10T18:49Z, SLSA v1 provenance via `dist.attestations`), image `quay.io/meddleware/access-gate-gateway:0.0.22` (index
   `sha256:e207add6…b23d`, 2026-10-10T18:54Z); tag `v0.0.22` = `3189969`. The tag's publish run (docker-publish 38077120738, with the Rust
   verify, the Trivy image scan, signing, SBOM and provenance steps) succeeded, which exercises the scan-before-sign and the Redis
   round trip in CI. Not verified by me: the cosign signature, the SBOM content and the provenance (no `cosign`

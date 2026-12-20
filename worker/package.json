@@ -1,6 +1,6 @@
 {
   "name": "@meddleware/access-gate-gateway-worker-harness",
-  "version": "0.0.42",
+  "version": "0.0.44",
   "private": true,
   "type": "module",
   "description": "Black-box test harness and deploy tooling for the Rust Worker (wrangler + workerd). Test code only: no Worker logic lives here.",
@@ -14,11 +14,11 @@
     "test:diff": "node tests/prepare.mjs && node --test --test-concurrency=1 --test-timeout=600000 tests/differential.diff.mjs"
   },
   "devDependencies": {
-    "@meddleware/access-gate-gateway-client": "0.0.25",
+    "@meddleware/access-gate-gateway-client": "0.0.28",
     "@mysten/sui": "3.1.1",
     "esbuild": "0.28.2",
     "smol-toml": "1.9.1",
-    "wrangler": "4.173.1"
+    "wrangler": "4.175.0"
   },
   "overrides": {
     "undici": "7.30.1",

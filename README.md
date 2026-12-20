@@ -4,7 +4,7 @@
 [![Crates.io](https://img.shields.io/crates/v/access-gate-gateway)](https://crates.io/crates/access-gate-gateway)
 [![License: 0BSD](https://img.shields.io/badge/license-0BSD-blue)](LICENSE)
 
-A generic NFT-gated reverse proxy for the [access_gate](https://github.com/meddleware-org/access-gate-sui) primitive on Sui. Put it in front of any HTTP upstream — an upload relay, a website, a game API — to restrict access to holders of an on-chain access NFT.
+A generic NFT-gated reverse proxy for the [access_gate](https://github.com/meddleware-hq/access-gate-sui) primitive on Sui. Put it in front of any HTTP upstream — an upload relay, a website, a game API — to restrict access to holders of an on-chain access NFT.
 
 The decision logic exists **once**, in [`core/`](core/) (`access-gate-gateway-core`, Rust): proof decoding, Sui signature
 verification, the allow / deny decision, the Sui reads, the nonce / rate / redemption state machines, the
@@ -26,8 +26,8 @@ implementation of the logic on both platforms. See [worker/README.md](worker/REA
 Both gateways serve the same wire protocol and verify the same [conformance vectors](conformance/).
 
 The client-side counterparts are on npm: the wire protocol (challenge fetching, proof construction) in
-[`@meddleware/access-gate-gateway-client`](https://github.com/meddleware-org/access-gate-gateway-client), and the `access_gate`
-reads and transaction builders in [`@meddleware/access-gate-client`](https://github.com/meddleware-org/access-gate-client).
+[`@meddleware/access-gate-gateway-client`](https://github.com/meddleware-hq/access-gate-gateway-client), and the `access_gate`
+reads and transaction builders in [`@meddleware/access-gate-client`](https://github.com/meddleware-hq/access-gate-client).
 
 ## Quickstart (Cloudflare Workers)
 
@@ -35,7 +35,7 @@ reads and transaction builders in [`@meddleware/access-gate-client`](https://git
 
 ```bash
 # 1. Clone or fork this repo
-git clone https://github.com/meddleware-org/access-gate-gateway.git
+git clone https://github.com/meddleware-hq/access-gate-gateway.git
 cd access-gate-gateway/gateway-workers
 
 # 2. Install dependencies
@@ -111,7 +111,7 @@ redeemed, so no use is lost.
 
 ## Conformance
 
-`conformance/vectors.json` contains golden wire-format vectors signed with real Sui keypairs for all three signature schemes, plus audience-mismatch, negative-signature, ZIP-215 and token-grammar cases. They are generated and published by [`@meddleware/access-gate-gateway-client`](https://github.com/meddleware-org/access-gate-gateway-client) (the protocol's home); this repository keeps a copy so the Rust gateway can read it, and CI checks the copy against the installed package. Both gateway implementations test against it. After a protocol change, release the client, bump it here, then:
+`conformance/vectors.json` contains golden wire-format vectors signed with real Sui keypairs for all three signature schemes, plus audience-mismatch, negative-signature, ZIP-215 and token-grammar cases. They are generated and published by [`@meddleware/access-gate-gateway-client`](https://github.com/meddleware-hq/access-gate-gateway-client) (the protocol's home); this repository keeps a copy so the Rust gateway can read it, and CI checks the copy against the installed package. Both gateway implementations test against it. After a protocol change, release the client, bump it here, then:
 
 ```bash
 node scripts/sync-vectors.mjs          # copy the installed package's vectors

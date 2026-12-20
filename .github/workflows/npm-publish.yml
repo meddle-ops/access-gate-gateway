@@ -55,7 +55,7 @@ jobs:
   # ── Workers gateway: npmjs (source-distribution for forkers) ───────────────
   # Uses OIDC trusted publisher — no static NPM_TOKEN secret required. The npmjs.com
   # Trusted Publisher for @meddleware/access-gate-gateway must name this repo
-  # (meddleware-org/access-gate-gateway) and this workflow file (npm-publish.yml).
+  # (meddleware-hq/access-gate-gateway) and this workflow file (npm-publish.yml).
   # A failed publish fails the job (and the run) — no continue-on-error — so a red run
   # is the signal that the npm release did not happen. An already-published version is
   # still treated as success (idempotent re-runs / manual publishes).

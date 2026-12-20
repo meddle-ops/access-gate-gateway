@@ -8,12 +8,12 @@ resolver = "2"
 
 # One version for every artifact (D16): core, gateway-rust, the image and the npm package move together.
 [workspace.package]
-version = "0.0.42"
+version = "0.0.44"
 edition = "2021"
 # The dependency graph's floor (checked in CI by the `msrv` job for core and gateway-rust).
 rust-version = "1.88"
 license = "0BSD"
-repository = "https://github.com/meddleware-org/access-gate-gateway"
+repository = "https://github.com/meddleware-hq/access-gate-gateway"
 
 # Every item has a doc comment, private ones and fields included (the workspace documentation standard, D144).
 [workspace.lints.rust]

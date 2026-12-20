@@ -1,12 +1,12 @@
 {
   "name": "@meddleware/access-gate-gateway",
-  "version": "0.0.42",
+  "version": "0.0.44",
   "type": "module",
   "description": "Cloudflare Workers implementation of the access-gate gateway: a wire-identical, drop-in sibling of the Rust gateway that gates any HTTP upstream behind an access_gate NFT.",
   "license": "0BSD",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/meddleware-org/access-gate-gateway.git",
+    "url": "git+https://github.com/meddleware-hq/access-gate-gateway.git",
     "directory": "gateway-workers"
   },
   "main": "src/index.ts",
@@ -32,15 +32,15 @@
     "sync:vectors": "node ../scripts/sync-vectors.mjs"
   },
   "dependencies": {
-    "@meddleware/access-gate-client": "^0.0.17",
-    "@meddleware/access-gate-gateway-client": "^0.0.25",
+    "@meddleware/access-gate-client": "^0.0.20",
+    "@meddleware/access-gate-gateway-client": "^0.0.28",
     "@mysten/sui": "^3.1.1",
     "@noble/curves": "~2.5.0",
     "@noble/hashes": "~2.5.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "~0.23.0",
-    "@cloudflare/workers-types": "~5.20261211.1",
+    "@cloudflare/workers-types": "~5.20261214.1",
     "eslint": "^10.11.0",
     "jiti": "^2.7.0",
     "typescript": "^6.0.0",
