@@ -1,5 +1,5 @@
-# Publishes the Rust crates to crates.io on a v* tag, gated on the full Rust CI against the exact
-# tagged commit: `access-gate-gateway-core` first (the shared decision logic), then `access-gate-gateway`, which
+# Publishes the Rust crates to crates.io on a v* tag, gated on a green Rust CI run for the exact tagged commit
+# (read, not run again; run here only when there is none): `access-gate-gateway-core` first (the shared decision logic), then `access-gate-gateway`, which
 # depends on it at the same version (one version for everything, D16). Uses crates.io trusted
 # publishing (OIDC): no long-lived token. The crates.io trusted publisher of EACH crate
 # (access-gate-gateway-core, access-gate-gateway) must name this repository and this workflow file.
@@ -20,15 +20,33 @@ permissions:
   contents: read
 
 jobs:
-  # The whole Rust CI runs against the tagged commit first; nothing is published if it fails.
+  # A release needs a CI result for exactly this commit, and it reads it instead of running the checks again: the commit must be on main and `rust-ci.yml` must
+  # have a successful run on it (require-green-ci.yml in the web-foundation repository explains). A commit that is not on main fails the read, which stops every job
+  # below; a missing green run is only reported, so the job below can run the checks.
   verify:
+    name: Verify (CI is green on this commit)
+    permissions:
+      actions: read
+      contents: read
+    uses: meddleware-hq/web-foundation/.github/workflows/require-green-ci.yml@532f8f17e7c91ade65d47b6c72615d23831218f9 # a commit of meddleware-hq/web-foundation
+    with:
+      workflow: rust-ci.yml
+      require: false
+
+  # Runs the whole CI only when the read above found no green run for this commit (the CI workflow did not run on it, or the run was deleted): a tag is never released unchecked.
+  ci:
+    name: CI (no green run found)
+    needs: verify
+    if: ${{ needs.verify.outputs.green != 'true' }}
     uses: ./.github/workflows/rust-ci.yml
 
   # Publish the two crates, the core first.
   publish-crates:
     name: crates.io (access-gate-gateway-core, access-gate-gateway)
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [verify, ci]
+    # Runs when the read or the fallback proved the commit green; a failure or a cancellation anywhere else still stops it.
+    if: ${{ !cancelled() && !failure() && (needs.verify.outputs.green == 'true' || needs.ci.result == 'success') }}
     permissions:
       contents: read
       id-token: write # OIDC exchange for a short-lived crates.io token
@@ -40,8 +58,12 @@ jobs:
       - name: Install the stable toolchain
         run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
 
-      # The reusable verify workflow (rust-ci.yml) checks npm == crate == tag (D16). The version lives
-      # once, in the workspace manifest.
+      # The tag must equal the one version of the npm package and the crates (D16). rust-ci.yml checks it only when it runs on the tag, and the
+      # read above usually finds the green run on main instead, so the check runs here, before anything is published.
+      - name: Versions aligned (npm == crate == tag)
+        run: bash scripts/check-versions.sh
+
+      # The version lives once, in the workspace manifest.
       - name: Read the workspace version
         id: version
         run: |

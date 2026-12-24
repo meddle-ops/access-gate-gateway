@@ -6,7 +6,8 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
-- CI: the image and npm releases read the green CI result instead of running CI again (the npm release's own `verify` steps are replaced by a read of `node-ci.yml`, which it calls only when there is no green run); each checks npm == crate == tag itself, because a run on main has no tag. The private-registry mirror job is removed (the private registry is filled on the node). The crates.io release still runs `rust-ci.yml` again.
+- CI: crates-publish.yml reads the green Rust CI result too and checks the tag against the versions itself; the green-CI read is pinned to the web-foundation commit that refuses a tag on a commit that is not on main (workspace FU-0361).
+- CI: the image and npm releases read the green CI result instead of running CI again (the npm release's own `verify` steps are replaced by a read of `node-ci.yml`, which it calls only when there is no green run); each checks npm == crate == tag itself, because a run on main has no tag. The private-registry mirror job is removed (the private registry is filled on the node).
 
 ## 0.0.42 - 2026-12-17
 
