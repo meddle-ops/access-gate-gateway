@@ -76,8 +76,11 @@ impl HttpClient {
         // A connect that never completes would otherwise hold the request until its overall timeout.
         http.set_connect_timeout(Some(CONNECT_TIMEOUT));
         let https = hyper_rustls::HttpsConnectorBuilder::new()
-            // Bundled root certificates: the image needs no system certificate store.
-            .with_webpki_roots()
+            // Bundled root certificates: the image needs no system certificate store. The crypto provider is named
+            // (aws-lc-rs, the one hyper-rustls used implicitly before 0.27.11 deprecated that), with rustls' safe default
+            // protocol versions; the provider cannot refuse those, but the error is passed on rather than unwrapped.
+            .with_provider_and_webpki_roots(rustls::crypto::aws_lc_rs::default_provider())
+            .context("TLS client configuration")?
             // `http` is allowed here because `ALLOW_INSECURE_HTTP` lets an operator opt into it for local and in-cluster addresses.
             .https_or_http()
             // Sui full nodes serve gRPC-web over HTTP/1.1.

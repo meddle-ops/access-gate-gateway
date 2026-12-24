@@ -6,6 +6,7 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+- The image's HTTP client names its TLS crypto provider (aws-lc-rs, the one hyper-rustls already used implicitly) through `with_provider_and_webpki_roots`, because hyper-rustls 0.27.11 deprecates `with_webpki_roots` and the crate denies warnings; `Cargo.lock` moves to hyper-rustls 0.27.11. TLS behaviour is unchanged (workspace FU-0318).
 - CI: crates-publish.yml reads the green Rust CI result too and checks the tag against the versions itself; the green-CI read is pinned to the web-foundation commit that refuses a tag on a commit that is not on main (workspace FU-0361).
 - CI: the image and npm releases read the green CI result instead of running CI again (the npm release's own `verify` steps are replaced by a read of `node-ci.yml`, which it calls only when there is no green run); each checks npm == crate == tag itself, because a run on main has no tag. The private-registry mirror job is removed (the private registry is filled on the node).
 

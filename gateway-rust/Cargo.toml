@@ -33,6 +33,9 @@ bytes = "1"
 hyper = { version = "1", features = ["http1", "client", "server"] }
 hyper-util = { version = "0.1", features = ["tokio", "client", "client-legacy", "http1", "server", "service"] }
 hyper-rustls = { version = "0.27", features = ["webpki-tokio", "http1"] }
+# The TLS library under hyper-rustls, named only to pass its crypto provider explicitly (hyper-rustls 0.27.11 deprecates the implicit one).
+# aws-lc-rs is the provider hyper-rustls already selects by default, so the TLS behaviour is unchanged.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 http-body-util = "0.1"
 # JSON for the gateway's own answers.
 serde_json = "1"
