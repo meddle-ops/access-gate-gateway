@@ -25,9 +25,11 @@ fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
     // The two padded keys: inner (0x36) and outer (0x5c).
     let inner_key: Vec<u8> = k.iter().map(|b| b ^ 0x36).collect();
     let outer_key: Vec<u8> = k.iter().map(|b| b ^ 0x5c).collect();
+    // H((K ^ ipad) || message): the inner hash takes the message.
     let mut inner = Sha256::new();
     inner.update(&inner_key);
     inner.update(message);
+    // H((K ^ opad) || inner): the outer hash takes only the inner digest; the second keyed pass is what stops length extension.
     let mut outer = Sha256::new();
     outer.update(&outer_key);
     outer.update(inner.finalize());
@@ -36,6 +38,7 @@ fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
 
 /// The tag of a claimed address under `key`: eight lower-case hex characters. The address is used as given (the caller passes the normalised form, so one wallet has one tag).
 pub fn claim_tag(key: &[u8], address: &str) -> String {
+    // The label, then the address: the label ends in a NUL byte, so no address can be read as part of the label.
     let mut message = LABEL.to_vec();
     message.extend_from_slice(address.as_bytes());
     let mac = hmac_sha256(key, &message);
@@ -51,6 +54,7 @@ mod tests {
     /// The RFC 4231 test vectors the HMAC must reproduce (cases 1, 2, 3 and 6: a short key, a text key, a long message and a key longer than the block).
     #[test]
     fn hmac_matches_rfc_4231() {
+        // Each case is (key, data, HMAC-SHA-256 in hex) as RFC 4231 section 4 prints it.
         let cases: [(Vec<u8>, Vec<u8>, &str); 4] = [
             (
                 vec![0x0b; 20],
@@ -81,6 +85,7 @@ mod tests {
     /// A tag is eight hex characters, stable for one key and address, different for another key or address, and never contains the address.
     #[test]
     fn a_tag_is_short_stable_and_keyed() {
+        // A full 64-digit address, the normalised form the caller passes.
         let addr = format!("0x{}", "ab".repeat(32));
         let a = claim_tag(b"key-one-key-one-key-one", &addr);
         assert_eq!(a.len(), 8);
@@ -88,6 +93,7 @@ mod tests {
             .chars()
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
         assert_eq!(a, claim_tag(b"key-one-key-one-key-one", &addr));
+        // Another key, or another address, gives another tag.
         assert_ne!(a, claim_tag(b"key-two-key-two-key-two", &addr));
         assert_ne!(
             a,
@@ -96,6 +102,7 @@ mod tests {
                 &format!("0x{}", "ac".repeat(32))
             )
         );
+        // The tag is not a piece of the address.
         assert!(!addr.contains(&a) && !a.contains("abab"));
     }
 }
