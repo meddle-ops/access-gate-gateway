@@ -6,6 +6,8 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+- CI: the image and npm releases read the green CI result instead of running CI again (the npm release's own `verify` steps are replaced by a read of `node-ci.yml`, which it calls only when there is no green run); each checks npm == crate == tag itself, because a run on main has no tag. The private-registry mirror job is removed (the private registry is filled on the node). The crates.io release still runs `rust-ci.yml` again.
+
 ## 0.0.42 - 2026-12-17
 
 - The denial log can tell one wallet's repeated refusals from many wallets' (FU-0258, D166). The core hands the address a refused proof **claimed** up with the denial (`verify_access_request_claimed`, `JsonReply::claimed`; the old `verify_access_request` is unchanged, the claim is never in a body, so the two gateways' answers and the differential run are unchanged), and `logtag::claim_tag` turns it into eight hex characters: `HMAC-SHA-256(key, "access-gate-denial-v1" 0x00 address)`, first four bytes, with HMAC written out over `sha2` and checked against RFC 4231. The Worker appends ` claim=<tag>` to its `denied status=… reason=…` line only when the new secret `LOG_HMAC_KEY` (at least 16 characters, else the Worker refuses to start) is set; without it the line is as before. The address and the key are never logged (a workerd test reads the log and checks both, and recomputes the tag with Node's HMAC). `deploy-worker-rust.yml` checks the key's length and applies the secret with the code in one version (`secret bulk`), leaving the other secrets as the live version has them.

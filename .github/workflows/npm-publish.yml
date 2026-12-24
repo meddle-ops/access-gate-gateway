@@ -1,7 +1,8 @@
 name: Publish (npm)
 
 # Publishes the Workers gateway source (@meddleware/access-gate-gateway) to npmjs on
-# a v* tag, gated on a self-contained verify job against the exact tagged commit.
+# a v* tag, gated on a green run of node-ci.yml for the exact tagged commit (`verify` reads
+# that run; `ci` runs the workflow only when there is none).
 # Uses npm OIDC trusted publishing — no long-lived NPM_TOKEN. Opt-in via the repository
 # variable NPM_PUBLISH=true (matches the other @meddleware publish workflows).
 
@@ -20,37 +21,27 @@ permissions:
   contents: read
 
 jobs:
-  # A self-contained check of the tagged commit; nothing publishes if it fails.
+  # A release needs a CI result for exactly this commit, and it reads it instead of running the checks again: the commit must be on main and `node-ci.yml` must
+  # have a successful run on it (require-green-ci.yml in the web-foundation repository explains). It reports instead of failing, so the job below can run the checks when
+  # there is no such run. node-ci.yml runs on every push to main and has the steps this job used to run itself (versions, audit, conformance vectors, type-check,
+  # lint, both test projects); the tag half of the version check is repeated in the publish job, because a run on main has no tag to compare.
   verify:
-    name: Verify (gateway-workers type-check + test)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: gateway-workers
-    steps:
-      # Check out the commit this run was triggered for.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    name: Verify (CI is green on this commit)
+    permissions:
+      actions: read
+      contents: read
+    uses: meddleware-hq/web-foundation/.github/workflows/require-green-ci.yml@1592ba8e7f2c9a7a91f32931e57e829907c3e809 # a commit of meddleware-hq/web-foundation
+    with:
+      workflow: node-ci.yml
+      require: false
 
-      - name: Versions aligned (npm == crate == tag)
-        working-directory: .
-        run: bash scripts/check-versions.sh
-      # The Node version the Worker tooling is built and tested with.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26'
-      - name: Install dependencies
-        run: npm ci
-      - name: Audit dependencies
-        run: npm audit --audit-level=high
-      - name: Conformance vectors match the published protocol package
-        working-directory: .
-        run: node scripts/sync-vectors.mjs --check
-      - name: Type-check
-        run: npm run type-check --if-present
-      - name: Lint
-        run: npm run lint
-      - name: Test
-        run: npm run test:all
+  # Runs the whole CI only when the read above found no green run for this commit (node-ci.yml has no path filter, so: the run was deleted or never happened): a tag is
+  # never released unchecked.
+  ci:
+    name: CI (no green run found)
+    needs: verify
+    if: ${{ needs.verify.outputs.green != 'true' }}
+    uses: ./.github/workflows/node-ci.yml
 
   # ── Workers gateway: npmjs (source-distribution for forkers) ───────────────
   # Uses OIDC trusted publisher — no static NPM_TOKEN secret required. The npmjs.com
@@ -62,7 +53,9 @@ jobs:
   publish-npm:
     name: npmjs (@meddleware/access-gate-gateway)
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [verify, ci]
+    # Runs when the read or the fallback proved the commit green; a failure or a cancellation anywhere else still stops it.
+    if: ${{ !cancelled() && !failure() && (needs.verify.outputs.green == 'true' || needs.ci.result == 'success') }}
     permissions:
       contents: read
       # Needed for the OIDC exchange with npmjs (trusted publishing).
@@ -86,8 +79,13 @@ jobs:
       - name: Upgrade npm for trusted publishing
         run: npm install -g npm@11.20.0
 
-      # No tag == version check: this repository publishes the npm package and the crate from
-      # the same v* tag at different versions (idempotent: an already-published version is skipped).
+      # The tag must equal the one version of the npm package and the crates (D16). node-ci.yml checks it only when it runs on the tag, and the
+      # read above usually finds the green run on main instead, so the check runs here, before anything is published.
+      - name: Versions aligned (npm == crate == tag)
+        working-directory: .
+        run: bash scripts/check-versions.sh
+
+      # Install from the lock file (an already-published version is skipped by the step below, so a re-run is harmless).
       - name: Install dependencies
         run: npm ci
 

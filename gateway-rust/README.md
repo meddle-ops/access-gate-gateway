@@ -277,4 +277,4 @@ cosign verify-attestation --type spdxjson quay.io/meddleware/access-gate-gateway
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The best-effort self-hosted registry copy is the same image by digest (`mirror-private`, no rebuild, signature verified on the copy), so its digest equals the public one.
+CI publishes to quay.io and Docker Hub only. The private registry is filled on the node, which copies the published image by digest (no rebuild), so its digest equals the public one.
