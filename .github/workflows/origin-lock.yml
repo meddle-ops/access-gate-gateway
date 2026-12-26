@@ -69,19 +69,28 @@ jobs:
           UPSTREAM_CHECK_URL: ${{ vars.UPSTREAM_CHECK_URL }}
         run: bash scripts/check-origin-locked.sh
 
-      # The origin probed above must be the origin the Worker really calls (FU-0035, invariant I27): compare the host of the
-      # secret UPSTREAM_URL with the host of the variable UPSTREAM_CHECK_URL. Only "equal" or "different" is printed, never a value.
-      # A pull request gets no secrets, so there the comparison is skipped; a scheduled or manual run fails when the secret is
-      # missing. If the secret moves into the `production` environment (FU-0030), add `environment: production` to this job.
-      - name: The probed origin is the Worker's origin
+  # The origin probed above must be the origin the Worker really calls (FU-0035, invariant I27): compare the host of the secret UPSTREAM_URL
+  # with the host of the variable UPSTREAM_CHECK_URL. A job of its own, because the secret lives in the `production` environment (FU-0030),
+  # which admits only main: a pull request could not start the job, and gets no secrets anyway.
+  same-origin:
+    name: The probed origin is the Worker's origin
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # One comparison of two strings.
+    timeout-minutes: 5
+    environment:
+      name: production
+      # Reads the environment's secret without adding a deployment to its history every day.
+      deployment: false
+    steps:
+      # Only "equal" or "different" is printed, never a value. A missing secret fails the run: an unread origin is an unchecked one.
+      - name: Compare the two hosts
         env:
           UPSTREAM_URL: ${{ secrets.UPSTREAM_URL }}
           UPSTREAM_CHECK_URL: ${{ vars.UPSTREAM_CHECK_URL }}
-          EVENT: ${{ github.event_name }}
         run: |
           if [ -z "$UPSTREAM_URL" ]; then
-            if [ "$EVENT" = pull_request ]; then echo "::notice::No secrets on a pull request; origin comparison skipped."; exit 0; fi
-            echo "::error::UPSTREAM_URL is not readable by this job (moved to an environment? add environment: production)."; exit 1
+            echo "::error::UPSTREAM_URL is not readable by this job: it must be a secret of the production environment."; exit 1
           fi
           host() { printf '%s' "${1#*://}" | cut -d/ -f1 | cut -d@ -f2 | tr 'A-Z' 'a-z'; }
           if [ "$(host "$UPSTREAM_URL")" = "$(host "$UPSTREAM_CHECK_URL")" ]; then

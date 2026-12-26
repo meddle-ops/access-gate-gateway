@@ -108,7 +108,7 @@ Sui-client, Walrus, Auth and Proxy lenses to the Worker as it is.
 owner-bound redemption in the Durable Object with a startup-checked lease; streamed byte cap with abort; redirects never followed; fail-closed errors; strict
 configuration; no secret in logs. The daily negative origin-lock check has passed 32 of 32 runs.
 
-**Not verified here (follow-ups):** edge CPU on real traffic (FU-0029), the live deploy token's scope and the zone it needs (FU-0030), that the origin-lock URL is the
+**Not verified here (follow-ups):** edge CPU on real traffic (FU-0029), that the origin-lock URL is the
 Worker's secret origin (FU-0035), the workerd suites and the differential run (CI-only; not run here), mainnet readiness (FU-0036).
 
 ## Threat model / trust boundaries
@@ -185,7 +185,7 @@ signature scheme that binds a proof to an address. **Second anchor:** the Cloudf
 | `UPSTREAM_AUTH_HEADERS` (Access service token id + secret) | Worker secret; GitHub secret | passes the upstream origin lock | anyone holding it reaches the relay ungated | rotation procedure and expiry (2027-09-09) recorded in the workspace `docs/networking/CLOUDFLARE.md` §2.4, as quoted in the TypeScript audit's F31; not re-read here |
 | `SUI_RPC_AUTH_HEADER` | Worker secret (optional) | credentialed RPC quota | quota abuse | not set in the committed config; plain-RPC today |
 | `CF_ANALYTICS_TOKEN` / `CF_ACCOUNT_ID` | Worker secrets (optional) | read-only Analytics GraphQL | usage data read | quota guard disabled (`QUOTA_GUARD_ENABLED = "false"`), cron commented out; token sent only to the fixed endpoint in the deployed build (F57, F59) |
-| `CLOUDFLARE_API_TOKEN` | GitHub `production` environment secret | deploy code and secrets | replace the paywall | scope and expiry unverified (FU-0030) |
+| `CLOUDFLARE_API_TOKEN` | GitHub `production` environment secret | deploy code and secrets | replace the paywall | edits the two Workers and the routes of `meddleware.dev` only; expires 2027-12-25 (set in the dashboard 2026-12-25) |
 | Access proof (bearer) | client, in transit | one gated request per nonce | replay prevented by nonce single-use; audience-bound | nonce TTL 300 s |
 
 The AUTH lens's IdP, OAuth-client, BFF, JWT and user-token categories are N/A (no IdP; no token is issued or verified other than the Sui-signature proof, whose mechanics
@@ -582,7 +582,7 @@ The chain client's tests moved to their own file beside `router_tests.rs`; no te
 
 | Authority / capability / secret | Where minted / held | Custody | Gates | Immutability / rotation plan |
 | --- | --- | --- | --- | --- |
-| Worker deploy (`wrangler deploy` / `versions deploy`) | `deploy-worker-rust.yml` | GitHub `production` environment; `CLOUDFLARE_API_TOKEN` secret, `CLOUDFLARE_ACCOUNT_ID` variable | the live Worker and its secrets | scope, zone and expiry unverified (FU-0030) |
+| Worker deploy (`wrangler deploy` / `versions deploy`) | `deploy-worker-rust.yml` | GitHub `production` environment; `CLOUDFLARE_API_TOKEN` secret, `CLOUDFLARE_ACCOUNT_ID` variable | the live Worker and its secrets | edits the two Workers and the routes of `meddleware.dev` only; expires 2027-12-25 |
 | `UPSTREAM_URL`, `UPSTREAM_AUTH_HEADERS`, `SUI_RPC_AUTH_HEADER` | GitHub secrets → `wrangler secret put` / `versions secret put` | Worker secret store | the upstream origin and its lock | Access token rotation procedure recorded outside this repo; expiry 2027-09-09 (as recorded in the TypeScript audit) |
 | crates.io publish (`access-gate-gateway-core`) | `crates-publish.yml` (tag `v*`) | GitHub OIDC → crates.io trusted publishing | core releases | n/a (no token) |
 | Registry pushes (quay.io, Docker Hub, private) | `docker-publish.yml` | GitHub secrets | the `gateway-rust` image only (not the Worker) | inventory belongs to the `gateway-rust` audit F30 |
@@ -608,7 +608,7 @@ On-chain capabilities: none (the Worker holds no `AdminCap`, signs nothing).
 ### B.CF-1 Deploy authority
 
 `wrangler deploy` and `wrangler secret put` run only from `deploy-worker-rust.yml`: `workflow_dispatch`, `github.ref == refs/heads/main`, after the full `rust-ci.yml`, in the `production` environment. `shadow` mode refuses the live name; `cutover` needs `confirm=cutover`.
-Reviewers on the environment and the token's scopes were **not read here**; the single-maintainer decision (no required reviewer) is recorded in the TypeScript audit (F16, OQ4). The token needs Workers Scripts:Edit and Workers Routes:Edit on the zone in `wrangler.toml` (`meddleware.dev`); the recorded target scope names `meddleware.co.uk` (FU-0030).
+The single-maintainer decision (no required reviewer) is recorded in the TypeScript audit (F16, OQ4). Since 2026-12-25 the token may only edit the two Workers and write routes on the zone in `wrangler.toml` (`meddleware.dev`), it expires on 2027-12-25, and it, `UPSTREAM_URL` and `UPSTREAM_AUTH_HEADERS` are secrets of the `production` environment, not of the repository; a shadow deploy with them passed the same day.
 The workflow shares the concurrency group `deploy-workers` with the TypeScript deploy so the two never run at once.
 
 ### B.RS-1 Build & release
@@ -683,11 +683,11 @@ The response policy is a denylist. It is sufficient for a first-party relay whos
 
 | Key / credential (name only) | Type / algorithm | Where held | Who can read it | Rotation cadence · last rotated | Compromise procedure |
 | --- | --- | --- | --- | --- | --- |
-| `UPSTREAM_AUTH_HEADERS` (CF-Access-Client-Id / -Secret) | Access service token | Worker secret; GitHub secret | deploy workflow; Worker | expires 2027-09-09, rotated 2026-10-01 (as recorded in the TypeScript audit; not re-read) | new token → add to policy → update the GitHub secret → deploy → revoke the old one (procedure in the workspace `CLOUDFLARE.md` §2.4) |
-| `UPSTREAM_URL` | origin URL (secret so the private origin is not public) | Worker secret; GitHub secret | same | on origin change | change the secret; the origin lock still holds |
+| `UPSTREAM_AUTH_HEADERS` (CF-Access-Client-Id / -Secret) | Access service token | Worker secret; GitHub `production` environment secret | deploy workflow; Worker | expires 2027-12-25, rotated 2026-12-25 | new token → add to policy → update the GitHub secret → deploy → revoke the old one (procedure in the workspace `CLOUDFLARE.md` §2.4) |
+| `UPSTREAM_URL` | origin URL (secret so the private origin is not public) | Worker secret; GitHub `production` environment secret | same, and the daily origin-lock comparison | on origin change | change the secret; the origin lock still holds |
 | `SUI_RPC_AUTH_HEADER` | static header | Worker secret (unset) | — | n/a | — |
 | `CF_ANALYTICS_TOKEN`, `CF_ACCOUNT_ID` | read-only API token | Worker secret (unset; guard off) | — | n/a | — |
-| `CLOUDFLARE_API_TOKEN` | API token | GitHub `production` environment secret | deploy job | unverified (FU-0030) | revoke in Cloudflare, replace the secret |
+| `CLOUDFLARE_API_TOKEN` | API token | GitHub `production` environment secret | deploy job | expires 2027-12-25 | revoke in Cloudflare, replace the secret |
 
 ### B.AUTH-2 Client & authorization inventory
 
@@ -763,16 +763,16 @@ The Worker already runs on testnet; "pre-testnet" is therefore the gate it must 
 - [x] workerd tests run in CI; replay and lease tests green in CI (not run here) — `rust-ci.yml`
 - [x] admission-state tests (expiry, stale holder, store outage) — `redemption.test.mjs`, `scenario.json`
 - [x] `SECURITY.md` present — and corrected in this pass (F62)
-- [ ] B.AUTH-1 credential inventory verified against the live accounts — deploy token scope unverified (FU-0030)
+- [x] B.AUTH-1 credential inventory verified against the live accounts — 2026-12-25: the deploy token (two Workers, one zone's routes, expires 2027-12-25) and the relay-origin service token (rotated that day, expires 2027-12-25, read from the Cloudflare API)
 - [x] decoders fuzzed — F66
 
 ### pre-mainnet
 
 - [ ] mainnet `NFT_TYPE`, `GATE_ID`, `NETWORK`, `GATEWAY_ORIGIN`, route and relay from the canonical record — no mainnet `access_gate` is published (FU-0036)
 - [ ] plan tier confirmed against the declared body cap, the CPU budget and the 100,000 requests/day Free limit — FU-0029, FU-0036
-- [ ] deploys gated on CI and a protected environment with reviewers, or the choice recorded as an OQ; token scopes minimal — the choice is recorded (OQ1, ACCEPTED-RISK single-maintainer, D168); token scope unverified and BLOCKED (FU-0030)
+- [x] deploys gated on CI and a protected environment with reviewers, or the choice recorded as an OQ; token scopes minimal — the choice is recorded (OQ1, ACCEPTED-RISK single-maintainer, D168); the token edits the two Workers and one zone's routes only (2026-12-25)
 - [x] cache key normalised (query dropped); CORS sends `Vary: Origin`; errors reveal no configuration — I17, I18, B.PX-1
-- [ ] secrets management verified; Access token expiry tracked — FU-0030, FU-0035
+- [x] secrets management verified; Access token expiry tracked — 2026-12-25: every deploy secret is in the `production` environment, and both expiry dates are in the maintainer's register, which a scheduled check reads
 - [x] grants and denials logged, or the decision recorded — F64, OQ3; decision recorded 2026-12-06 (D166): denials and errors, never an address; implemented in part (denial line and `[observability]`), live at the next deploy (FU-0031), keyed address hash FU-0258
 - [ ] external review (ADR-0009 gate G3: recommended before paid traffic at scale; FU-0018) of the forwarding and verification path — not started (`OPERATOR_TASKS.md`)
 
@@ -807,7 +807,7 @@ Before mainnet:
 
 11. MUST publish a mainnet `access_gate` and populate the Worker's mainnet configuration from the canonical record — **open** (FU-0036).
 12. MUST confirm the plan tier against body cap, CPU and the daily request limit — **open** (FU-0029, FU-0036).
-13. MUST record the deploy token's verified scope and expiry, with a reviewer or a recorded choice on the `production` environment — **open** (FU-0030, OQ1).
+13. MUST record the deploy token's verified scope and expiry, with a reviewer or a recorded choice on the `production` environment — **holds** since 2026-12-25 (OQ1 for the choice).
 14. MUST decide and implement grant/denial logging — **decided** (D166) and **partly implemented** (denial line, `[observability]`); the keyed address hash is open (FU-0258); live at the next deploy (F64, OQ3).
 15. MUST move the cross-implementation parity record (the TypeScript audit's B.SC-3 home table) before that audit is closed — **partly done**: the Rust-adapter rows are in B.SC-3 above and the F51–F57 pointers are in the TypeScript audit; the TypeScript column and the table's remaining rows end with `gateway-workers` and must not be relied on after it closes.
 
@@ -864,3 +864,5 @@ SC-M1 N/A (no call targets); SC-M2 holds (full normalised type string); SC-M3 ho
   Counts: 5 RESOLVED (F58, F60, F62, F67, F68), 6 MITIGATED, 1 ACCEPTED-RISK, 4 DEFERRED, 2 Positive; 18 findings, F51–F68.
 
 - 2026-12-10 — triage of F63 to F65 and the open questions against `main` `e9a8af1` plus the uncommitted working tree (the denial logging is not committed yet). Read only; no Cloudflare read, nothing deployed. **F63 RESOLVED** (FU-0032): `worker/src/transport.rs` checks `content-length`, reads with a `ReadableStreamDefaultReader` and aborts the fetch over the limit. **F65 RESOLVED** (FU-0033): a live probe of 2026-11-12 showed the relay sends no validators, so a `304` cannot occur; revisit if the relay adds an `ETag`. **F64** stays DEFERRED: D166 (2026-12-06) decided denials and errors are logged and never an address; implemented in part (`json::denial_line`, `json_out`, `[observability]` with invocation logs off in `wrangler.toml`; `cargo test denial` in `worker/` passes, 2 tests); the keyed address hash is FU-0258; none of it is live until the maintainer's Worker deploy (FU-0031). The deployed Worker is still the 2026-10-27 build, so F63, F58, F60 and F64 are in source only. **Open questions:** OQ1 ACCEPTED-RISK single-maintainer (D168); OQ3 decided (D166); OQ5 answered (FU-0033); OQ2 and OQ4 carry recommendations only (replace the differential harness with shared vectors plus a frozen fixture run; stay on Free with a quota alert at 80%, FU-0036). Section D ticked: response bodies bounded, decision recorded for logging; left BLOCKED: token scope (FU-0030), origin check (FU-0035), plan tier (FU-0036), mainnet record. Counts: 7 RESOLVED (F58, F60, F62, F63, F65, F67, F68), 6 MITIGATED, 1 ACCEPTED-RISK, 2 DEFERRED (F61, F64), 2 Positive; 18 findings. Not run: the workerd suites (FU-0034 records 192 of 192 on 2026-12-06), the differential run, `cargo test --workspace`.
+
+- 2026-12-26 — record check, no new pass: the deploy token's scope and expiry entered where the audit said "unverified" (set by the maintainer in the dashboard on 2026-12-25; the secret names read through the GitHub API). Moving `UPSTREAM_URL` into the `production` environment had left the daily origin-lock run without the secret it compares; the comparison is now a job of that environment (`origin-lock.yml`, `same-origin`), skipped on pull requests.
